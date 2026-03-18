@@ -4,6 +4,8 @@
 >
 > Current state: v1.0.0 — spec-compliant dispatch, arity validation, batch processing,
 > optional parallelism, per-call configuration, zero runtime dependencies (~350 LOC).
+>
+> **15 requirements** across 5 tiers — 0 completed, 15 pending.
 
 ---
 
@@ -32,6 +34,8 @@ High-value, no-dependency features that unlock later tiers.
 method metadata improves throughput for high-frequency services and provides the
 introspection foundation that Autodoc, Schemas, and Profiling require.
 
+**Depends on:** None. Unlocks: Profiling (2.3), Auto-Prefixing (3.1), Schemas (4.3), Autodoc (4.4).
+
 ### 1.2 Method Allowlists / Denylists
 
 - [ ] Allow restricting which methods are callable via `allow:` / `deny:` keyword options
@@ -44,6 +48,8 @@ need finer control — exposing a subset of public methods, or hiding specific m
 without making them private. This is the most-requested security feature for production
 JSON-RPC services.
 
+**Depends on:** None. Unlocks: Auto-Prefixing (3.1).
+
 ### 1.3 Error Data Builder
 
 - [ ] Provide a structured builder for the optional `data` field in JSON-RPC error responses
@@ -55,6 +61,8 @@ JSON-RPC services.
 "additional information about the error." Currently Clamo strips all exception data for
 security. Services need a safe, intentional way to attach structured error details
 (validation errors, field-level messages) to responses.
+
+**Depends on:** None. Unlocks: Schemas (4.3).
 
 ### 1.4 Context Injection
 
@@ -102,7 +110,7 @@ instrumentation. A hook-based approach is cleaner for multi-concern lifecycles.
 logger-agnostic interface lets users plug in Rails.logger, $stdout, or structured logging
 (e.g., Semantic Logger) without Clamo taking an opinion on the logging library.
 
-**Depends on:** Hooks (2.1).
+**Depends on:** Hooks (2.1). Unlocks: Rails Helpers (4.2).
 
 ### 2.3 Profiling
 
@@ -114,7 +122,7 @@ logger-agnostic interface lets users plug in Rails.logger, $stdout, or structure
 **Why:** Before optimizing, you need to measure. Profiling helps users identify slow
 methods, arity-check overhead, and serialization costs in their JSON-RPC services.
 
-**Depends on:** Hooks (2.1), Method Metadata Caching (1.1).
+**Depends on:** Hooks (2.1), Method Metadata Caching (1.1). Unlocks: None (leaf feature).
 
 ---
 
@@ -146,7 +154,7 @@ or name their Ruby methods with dots/underscores, which is unidiomatic.
 users compose independently developed service objects into a single JSON-RPC endpoint
 without a manual dispatch layer.
 
-**Depends on:** Method Auto-Prefixing (3.1).
+**Depends on:** Method Auto-Prefixing (3.1). Unlocks: Examples (5.1).
 
 ---
 
@@ -166,7 +174,7 @@ Adapters and helpers for common Ruby frameworks and tools.
 adapter eliminates the boilerplate of reading the body, calling `handle_json`, and writing
 the response — which every user currently writes by hand.
 
-**Depends on:** Context Injection (1.4).
+**Depends on:** Context Injection (1.4). Unlocks: Rails Helpers (4.2), Examples (5.1).
 
 ### 4.2 Rails Helpers
 
@@ -179,7 +187,7 @@ the response — which every user currently writes by hand.
 the barrier to adoption and ensures Clamo works well with Rails conventions (strong
 parameters, CSRF, logging, etc.).
 
-**Depends on:** Rack Middleware (4.1), Context Injection (1.4), Observability (2.2).
+**Depends on:** Rack Middleware (4.1), Context Injection (1.4), Observability (2.2). Unlocks: Examples (5.1).
 
 ### 4.3 Schemas (Request/Response Validation)
 
@@ -192,7 +200,7 @@ parameters, CSRF, logging, etc.).
 Schema validation adds a declarative safety layer that catches malformed requests before
 they reach service logic, improving reliability and API documentation.
 
-**Depends on:** Method Metadata Caching (1.1), Error Data Builder (1.3).
+**Depends on:** Method Metadata Caching (1.1), Error Data Builder (1.3). Unlocks: Autodoc (4.4).
 
 ### 4.4 Autodoc (Markdown Generation)
 
@@ -205,7 +213,7 @@ they reach service logic, improving reliability and API documentation.
 structure, no OpenAPI by convention). Autodoc makes services self-documenting, which is
 especially valuable for MCP and LSP integrations where tool/method discovery matters.
 
-**Depends on:** Method Metadata Caching (1.1), Schemas (4.3) — optional but enriches output.
+**Depends on:** Method Metadata Caching (1.1), Schemas (4.3) — optional but enriches output. Unlocks: None (leaf feature).
 
 ---
 
@@ -224,36 +232,45 @@ especially valuable for MCP and LSP integrations where tool/method discovery mat
 integration patterns. Examples are the fastest path to adoption.
 
 **Depends on:** Rack Helpers (4.1), Rails Helpers (4.2), Namespace Fusion (3.2) — examples
-should demonstrate the features they cover.
+should demonstrate the features they cover. Unlocks: None (leaf feature).
 
 ---
 
 ## Dependency Graph
 
 ```
-Tier 1 (Foundation)
-  1.1 Method Metadata Caching ──┐
-  1.2 Allowlists/Denylists ─────┤
-  1.3 Error Data Builder         │
-  1.4 Context Injection ─────┐  │
-                              │  │
-Tier 2 (Observability)       │  │
-  2.1 Hooks ◄────────────────┘  │
-  2.2 Observability ◄── 2.1     │
-  2.3 Profiling ◄── 2.1, 1.1   │
-                                 │
-Tier 3 (Namespace)               │
-  3.1 Auto-Prefixing ◄── 1.1, 1.2
-  3.2 Namespace Fusion ◄── 3.1  │
-                                 │
-Tier 4 (Integration)             │
-  4.1 Rack Middleware ◄── 1.4   │
-  4.2 Rails Helpers ◄── 4.1, 2.2
-  4.3 Schemas ◄── 1.1, 1.3     │
-  4.4 Autodoc ◄── 1.1, (4.3)   │
-                                 │
-Tier 5 (Documentation)          │
-  5.1 Examples ◄── 4.1, 4.2, 3.2
+Tier 1 — Foundation (no prerequisites)
+│
+├─ 1.1 Method Metadata Caching
+├─ 1.2 Allowlists / Denylists
+├─ 1.3 Error Data Builder
+└─ 1.4 Context Injection
+     │
+     ▼
+Tier 2 — Observability
+│
+├─ 2.1 Hooks ◄─────────── 1.4
+├─ 2.2 Observability ◄─── 2.1
+└─ 2.3 Profiling ◄──────── 2.1 + 1.1
+     │
+     ▼
+Tier 3 — Namespace
+│
+├─ 3.1 Auto-Prefixing ◄── 1.1 + 1.2
+└─ 3.2 Namespace Fusion ◄─ 3.1
+     │
+     ▼
+Tier 4 — Integration
+│
+├─ 4.1 Rack Middleware ◄── 1.4
+├─ 4.2 Rails Helpers ◄─── 4.1 + 2.2
+├─ 4.3 Schemas ◄────────── 1.1 + 1.3
+└─ 4.4 Autodoc ◄────────── 1.1 + (4.3)
+     │
+     ▼
+Tier 5 — Documentation
+│
+└─ 5.1 Examples ◄───────── 4.1 + 4.2 + 3.2
 ```
 
 ---
