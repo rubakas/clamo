@@ -242,38 +242,29 @@ should demonstrate the features they cover. Unlocks: None (leaf feature).
 ## Dependency Graph
 
 ```
-Tier 1 — Foundation (no prerequisites)
-│
-├─ 1.1 Method Metadata Caching
-├─ 1.2 Allowlists / Denylists
-├─ 1.3 Error Data Builder
-└─ 1.4 Context Injection
-     │
-     ▼
-Tier 2 — Observability
-│
-├─ 2.1 Hooks ◄─────────── 1.4
-├─ 2.2 Observability ◄─── 2.1
-└─ 2.3 Profiling ◄──────── 2.1 + 1.1
-     │
-     ▼
-Tier 3 — Namespace
-│
-├─ 3.1 Auto-Prefixing ◄── 1.1 + 1.2
-└─ 3.2 Namespace Fusion ◄─ 3.1
-     │
-     ▼
-Tier 4 — Integration
-│
-├─ 4.1 Rack Middleware ◄── 1.4
-├─ 4.2 Rails Helpers ◄─── 4.1 + 2.2
-├─ 4.3 Schemas ◄────────── 1.1 + 1.3
-└─ 4.4 Autodoc ◄────────── 1.1 + (4.3)
-     │
-     ▼
-Tier 5 — Documentation
-│
-└─ 5.1 Examples ◄───────── 4.1 + 4.2 + 3.2
+Depth 0 ─ no prerequisites (build in parallel)
+  1.1 Method Metadata Caching
+  1.2 Allowlists / Denylists
+  1.3 Error Data Builder
+  1.4 Context Injection
+
+Depth 1 ─ needs one Depth-0 item (build in parallel)
+  2.1 Hooks               ◄── 1.4
+  3.1 Auto-Prefixing      ◄── 1.1 + 1.2
+  4.1 Rack Middleware      ◄── 1.4
+  4.3 Schemas             ◄── 1.1 + 1.3
+
+Depth 2 ─ needs one Depth-1 item
+  2.2 Observability        ◄── 2.1
+  2.3 Profiling            ◄── 2.1 + 1.1
+  3.2 Namespace Fusion     ◄── 3.1
+  4.4 Autodoc              ◄── 1.1 + (4.3)
+
+Depth 3
+  4.2 Rails Helpers        ◄── 4.1 + 2.2
+
+Depth 4
+  5.1 Examples             ◄── 4.1 + 4.2 + 3.2
 ```
 
 ---
