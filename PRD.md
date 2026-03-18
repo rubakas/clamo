@@ -16,6 +16,9 @@
 - [Tier 3 — Multi-Object & Namespace](#tier-3--multi-object--namespace)
 - [Tier 4 — Integration & Ecosystem](#tier-4--integration--ecosystem)
 - [Tier 5 — Documentation & Examples](#tier-5--documentation--examples)
+- [Dependency Graph](#dependency-graph)
+- [Suggested Implementation Order](#suggested-implementation-order)
+- [Design Principles](#design-principles)
 
 ---
 
@@ -75,7 +78,7 @@ tenant, locale) available inside dispatched methods. Without context injection, 
 resort to thread-locals or global state, both of which are error-prone and hard to test.
 This is a prerequisite for meaningful Rack/Rails integration.
 
-**Depends on:** None (but informs Rack helpers and Hooks design).
+**Depends on:** None. Unlocks: Hooks (2.1), Rack Middleware (4.1), Rails Helpers (4.2).
 
 ---
 
@@ -97,7 +100,7 @@ Lifecycle hooks that enable logging, profiling, and instrumentation.
 (auth, logging, metrics) especially in batch requests where individual method calls need
 instrumentation. A hook-based approach is cleaner for multi-concern lifecycles.
 
-**Depends on:** Context Injection (1.4) — hooks should receive context.
+**Depends on:** Context Injection (1.4) — hooks should receive context. Unlocks: Observability (2.2), Profiling (2.3).
 
 ### 2.2 Observability & Logging
 
@@ -141,7 +144,7 @@ Support for composing multiple service objects into a single JSON-RPC endpoint.
 (e.g., `user.create`, `auth.login`). Without auto-prefixing, users must manually route
 or name their Ruby methods with dots/underscores, which is unidiomatic.
 
-**Depends on:** Method Metadata Caching (1.1), Method Allowlists/Denylists (1.2).
+**Depends on:** Method Metadata Caching (1.1), Method Allowlists/Denylists (1.2). Unlocks: Namespace Fusion (3.2).
 
 ### 3.2 Namespace Fusion (Multiple Objects)
 
@@ -272,6 +275,23 @@ Tier 5 — Documentation
 │
 └─ 5.1 Examples ◄───────── 4.1 + 4.2 + 3.2
 ```
+
+---
+
+## Suggested Implementation Order
+
+Tiers define dependency depth, not strict sequence. Items within the same tier and
+across tiers can be built in parallel when their prerequisites are met.
+
+| Phase | Items | Rationale |
+|-------|-------|-----------|
+| 1 | 1.1, 1.2, 1.3, 1.4 | All foundation items have zero prerequisites — build in parallel |
+| 2a | 2.1 Hooks | Requires 1.4; unblocks all observability work |
+| 2b | 3.1 Auto-Prefixing | Requires 1.1 + 1.2; can run parallel with 2a |
+| 2c | 4.1 Rack Middleware | Requires 1.4; can run parallel with 2a and 2b |
+| 3 | 2.2, 2.3, 3.2, 4.3 | Second wave — each needs one or two phase-2 items |
+| 4 | 4.2, 4.4 | Rails helpers and Autodoc — need broader foundation |
+| 5 | 5.1 Examples | Write after the features they demonstrate exist |
 
 ---
 
