@@ -5,7 +5,7 @@
 > Current state: v1.0.0 — spec-compliant dispatch, arity validation, batch processing,
 > optional parallelism, per-call configuration, zero runtime dependencies (~350 LOC).
 >
-> **14 requirements** across 5 tiers — 0 completed, 14 pending.
+> **16 requirements** across 5 tiers — 0 completed, 16 pending.
 
 ---
 
@@ -35,9 +35,9 @@ High-value, no-dependency features that unlock later tiers.
 
 **Why:** Every dispatch currently reflects on the service object from scratch. Caching
 method metadata improves throughput for high-frequency services and provides the
-introspection foundation that Autodoc, Schemas, and Profiling require.
+introspection foundation that Service Discovery, Autodoc, Schemas, and Profiling require.
 
-**Depends on:** None. Unlocks: Profiling (2.3), Auto-Prefixing (3.1), Schemas (4.3), Autodoc (4.4).
+**Depends on:** None. Unlocks: Service Discovery (1.5), Profiling (2.3), Auto-Prefixing (3.1), Schemas (4.3), Autodoc (4.4).
 
 ### 1.2 Method Allowlists / Denylists
 
@@ -55,15 +55,17 @@ JSON-RPC services.
 
 ### 1.3 Error Data Builder
 
-- [ ] Provide a structured builder for the optional `data` field in JSON-RPC error responses
-- [ ] Allow service methods to raise a Clamo-specific error class carrying structured data
-- [ ] Serialize the data field into the `-32000 Server error` response automatically
-- [ ] Preserve the existing behavior of never leaking raw exception details
+- [ ] Provide a `Clamo::Error` exception class carrying `code`, `message`, and `data` fields
+- [ ] Allow service methods to `raise Clamo::Error.new(code: -32001, message: "Not found", data: {id: 42})`
+- [ ] Serialize the error fields into the JSON-RPC error response automatically
+- [ ] Support the optional `data` field for structured error details (validation errors, field-level messages)
+- [ ] Preserve the existing behavior of never leaking raw exception details for non-Clamo exceptions
 
 **Why:** The JSON-RPC 2.0 spec defines an optional `data` field on error objects for
 "additional information about the error." Currently Clamo strips all exception data for
 security. Services need a safe, intentional way to attach structured error details
-(validation errors, field-level messages) to responses.
+to responses. A dedicated exception class is the simplest path: raise it to send
+structured errors, raise anything else and Clamo strips it as before.
 
 **Depends on:** None. Unlocks: Schemas (4.3).
 
@@ -79,6 +81,21 @@ resort to thread-locals or global state, both of which are error-prone and hard 
 This is a prerequisite for meaningful Rack/Rails integration.
 
 **Depends on:** None. Unlocks: Hooks (2.1), Rack Middleware (4.1), Rails Helpers (4.2).
+
+### 1.5 Service Discovery
+
+- [ ] Provide a built-in `rpc.discover` JSON-RPC method that returns available methods and their signatures
+- [ ] For each method, report: name, parameter names, parameter kinds (required/optional/keyword/splat)
+- [ ] Respect allowlists/denylists (1.2) — only discover callable methods
+- [ ] Enrich output with schema information when Schemas (4.3) are available
+- [ ] Reserve the `rpc.*` namespace for system methods (per JSON-RPC 2.0 spec recommendation)
+
+**Why:** JSON-RPC has no built-in discoverability. MCP and LSP both rely on method
+enumeration for tool/capability discovery. A runtime `rpc.discover` method makes Clamo
+services self-describing without external documentation. This is distinct from Autodoc
+(4.4), which generates static Markdown — Service Discovery is a live, queryable API.
+
+**Depends on:** Method Metadata Caching (1.1). Unlocks: MCP Adapter (4.5), Autodoc (4.4).
 
 ---
 
@@ -163,7 +180,7 @@ without a manual dispatch layer.
 
 ## Tier 4 — Integration & Ecosystem
 
-Adapters and helpers for common Ruby frameworks and tools.
+Adapters and helpers for common Ruby frameworks and protocols.
 
 ### 4.1 Rack Middleware / Helpers
 
@@ -175,9 +192,10 @@ Adapters and helpers for common Ruby frameworks and tools.
 
 **Why:** Most Ruby JSON-RPC services run behind Rack (Puma, Falcon, etc.). A thin Rack
 adapter eliminates the boilerplate of reading the body, calling `handle_json`, and writing
-the response — which every user currently writes by hand.
+the response — which every user currently writes by hand. This is ~30 LOC and immediately
+doubles the addressable user base.
 
-**Depends on:** Context Injection (1.4). Unlocks: Rails Helpers (4.2), Examples (5.1).
+**Depends on:** Context Injection (1.4). Unlocks: Rails Helpers (4.2), MCP Adapter (4.5), Examples (5.1).
 
 ### 4.2 Rails Helpers
 
@@ -210,13 +228,30 @@ they reach service logic, improving reliability and API documentation.
 - [ ] Introspect service objects and generate method documentation automatically
 - [ ] Include method name, parameters (with types from schemas if available), and description
 - [ ] Output Markdown by default; support pluggable formatters
-- [ ] Optionally serve documentation at a special JSON-RPC method (e.g., `rpc.describe`)
+- [ ] Complement Service Discovery (1.5) — Autodoc generates static docs, `rpc.discover` is runtime
 
 **Why:** JSON-RPC services lack the built-in discoverability of REST APIs (no URL
 structure, no OpenAPI by convention). Autodoc makes services self-documenting, which is
-especially valuable for MCP and LSP integrations where tool/method discovery matters.
+especially valuable for developer onboarding and API reference generation.
 
-**Depends on:** Method Metadata Caching (1.1), Schemas (4.3) — optional but enriches output. Unlocks: None (leaf feature).
+**Depends on:** Method Metadata Caching (1.1), Service Discovery (1.5), Schemas (4.3) — optional but enriches output. Unlocks: None (leaf feature).
+
+### 4.5 MCP Server Adapter
+
+- [ ] Provide `Clamo::MCP` adapter for the Model Context Protocol (JSON-RPC 2.0 over stdio/SSE)
+- [ ] Handle MCP lifecycle methods: `initialize`, `tools/list`, `tools/call`
+- [ ] Map Ruby service methods to MCP tool definitions using Service Discovery (1.5)
+- [ ] Support stdio transport (for CLI tools and AI IDE integrations)
+- [ ] Support SSE transport (for web-based MCP clients)
+- [ ] Consider shipping as a separate gem (`clamo-mcp`) to keep the core dependency-free
+
+**Why:** MCP (Model Context Protocol) is the emerging standard for AI tool integration,
+used by Claude, Cursor, Windsurf, and other AI-powered development tools. MCP uses
+JSON-RPC 2.0 as its transport layer — Clamo already speaks the protocol. An MCP adapter
+makes Clamo the fastest path to building Ruby MCP servers, positioning the library at the
+center of the AI tooling ecosystem.
+
+**Depends on:** Service Discovery (1.5), Rack Middleware (4.1) — for SSE transport. Unlocks: Examples (5.1).
 
 ---
 
@@ -234,8 +269,8 @@ especially valuable for MCP and LSP integrations where tool/method discovery mat
 **Why:** The current README covers the API surface but lacks runnable examples for common
 integration patterns. Examples are the fastest path to adoption.
 
-**Depends on:** Rack Helpers (4.1), Rails Helpers (4.2), Namespace Fusion (3.2) — examples
-should demonstrate the features they cover. Unlocks: None (leaf feature).
+**Depends on:** Rack Helpers (4.1), Rails Helpers (4.2), MCP Adapter (4.5), Namespace
+Fusion (3.2) — examples should demonstrate the features they cover. Unlocks: None (leaf feature).
 
 ---
 
@@ -248,23 +283,25 @@ Depth 0 ─ no prerequisites (build in parallel)
   1.3 Error Data Builder
   1.4 Context Injection
 
-Depth 1 ─ needs one Depth-0 item (build in parallel)
-  2.1 Hooks               ◄── 1.4
-  3.1 Auto-Prefixing      ◄── 1.1 + 1.2
-  4.1 Rack Middleware      ◄── 1.4
-  4.3 Schemas             ◄── 1.1 + 1.3
+Depth 1 ─ needs one or more Depth-0 items (build in parallel)
+  1.5 Service Discovery    ◄── 1.1
+  2.1 Hooks                ◄── 1.4
+  3.1 Auto-Prefixing       ◄── 1.1 + 1.2
+  4.1 Rack Middleware       ◄── 1.4
+  4.3 Schemas              ◄── 1.1 + 1.3
 
-Depth 2 ─ needs one Depth-1 item
+Depth 2 ─ needs one or more Depth-1 items
   2.2 Observability        ◄── 2.1
   2.3 Profiling            ◄── 2.1 + 1.1
   3.2 Namespace Fusion     ◄── 3.1
-  4.4 Autodoc              ◄── 1.1 + (4.3)
+  4.4 Autodoc              ◄── 1.1 + 1.5 + (4.3)
+  4.5 MCP Adapter          ◄── 1.5 + 4.1
 
 Depth 3
   4.2 Rails Helpers        ◄── 4.1 + 2.2
 
 Depth 4
-  5.1 Examples             ◄── 4.1 + 4.2 + 3.2
+  5.1 Examples             ◄── 4.1 + 4.2 + 4.5 + 3.2
 ```
 
 ---
@@ -272,15 +309,27 @@ Depth 4
 ## Suggested Implementation Order
 
 Phases map directly to the dependency graph depths. Items within each phase can
-be built in parallel — they share no mutual dependencies.
+be built in parallel — they share no mutual dependencies. The **Value** column
+indicates adoption impact: how much each feature expands real-world usability.
 
-| Phase | Items | Prerequisites |
-|-------|-------|---------------|
-| 1 | 1.1, 1.2, 1.3, 1.4 | None — all four can be built in parallel |
-| 2 | 2.1 Hooks, 3.1 Auto-Prefixing, 4.1 Rack, 4.3 Schemas | Each needs only Phase-1 items — all four can be built in parallel |
-| 3 | 2.2 Observability, 2.3 Profiling, 3.2 Namespace Fusion, 4.4 Autodoc | Each needs one Phase-2 item |
-| 4 | 4.2 Rails Helpers | Needs 4.1 + 2.2 (spans two Phase-2 tracks) |
-| 5 | 5.1 Examples | Write after the features they demonstrate exist |
+| Phase | Items | Prerequisites | Value |
+|-------|-------|---------------|-------|
+| 1 | 1.3 Error Data Builder | None | Critical — unblocks structured error responses |
+| 1 | 1.4 Context Injection | None | Critical — unblocks Rack/Rails/hooks |
+| 1 | 1.2 Allowlists / Denylists | None | High — production security requirement |
+| 1 | 1.1 Method Metadata Caching | None | High — foundation for introspection features |
+| 2 | 4.1 Rack Middleware | 1.4 | Critical — trivial effort, doubles user base |
+| 2 | 1.5 Service Discovery | 1.1 | High — MCP readiness, runtime introspection |
+| 2 | 2.1 Hooks | 1.4 | High — enables observability stack |
+| 2 | 3.1 Auto-Prefixing | 1.1, 1.2 | Medium — namespace support |
+| 2 | 4.3 Schemas | 1.1, 1.3 | Medium — type validation |
+| 3 | 4.5 MCP Adapter | 1.5, 4.1 | High — strategic AI ecosystem positioning |
+| 3 | 2.2 Observability | 2.1 | Medium — production logging |
+| 3 | 2.3 Profiling | 2.1, 1.1 | Low — optimization tool |
+| 3 | 3.2 Namespace Fusion | 3.1 | Medium — multi-service composition |
+| 3 | 4.4 Autodoc | 1.1, 1.5, (4.3) | Low — static docs generation |
+| 4 | 4.2 Rails Helpers | 4.1, 2.2 | Medium — Rails adoption |
+| 5 | 5.1 Examples | 4.1, 4.2, 4.5, 3.2 | High — adoption accelerator |
 
 ---
 
