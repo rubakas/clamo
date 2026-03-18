@@ -5,7 +5,7 @@
 > Current state: v1.0.0 — spec-compliant dispatch, arity validation, batch processing,
 > optional parallelism, per-call configuration, zero runtime dependencies (~350 LOC).
 >
-> **15 requirements** across 5 tiers — 0 completed, 15 pending.
+> **14 requirements** across 5 tiers — 0 completed, 14 pending.
 
 ---
 
