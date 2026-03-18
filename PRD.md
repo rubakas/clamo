@@ -271,17 +271,15 @@ Depth 4
 
 ## Suggested Implementation Order
 
-Tiers define dependency depth, not strict sequence. Items within the same tier and
-across tiers can be built in parallel when their prerequisites are met.
+Phases map directly to the dependency graph depths. Items within each phase can
+be built in parallel — they share no mutual dependencies.
 
-| Phase | Items | Rationale |
-|-------|-------|-----------|
-| 1 | 1.1, 1.2, 1.3, 1.4 | All foundation items have zero prerequisites — build in parallel |
-| 2a | 2.1 Hooks | Requires 1.4; unblocks all observability work |
-| 2b | 3.1 Auto-Prefixing | Requires 1.1 + 1.2; can run parallel with 2a |
-| 2c | 4.1 Rack Middleware | Requires 1.4; can run parallel with 2a and 2b |
-| 3 | 2.2, 2.3, 3.2, 4.3 | Second wave — each needs one or two phase-2 items |
-| 4 | 4.2, 4.4 | Rails helpers and Autodoc — need broader foundation |
+| Phase | Items | Prerequisites |
+|-------|-------|---------------|
+| 1 | 1.1, 1.2, 1.3, 1.4 | None — all four can be built in parallel |
+| 2 | 2.1 Hooks, 3.1 Auto-Prefixing, 4.1 Rack, 4.3 Schemas | Each needs only Phase-1 items — all four can be built in parallel |
+| 3 | 2.2 Observability, 2.3 Profiling, 3.2 Namespace Fusion, 4.4 Autodoc | Each needs one Phase-2 item |
+| 4 | 4.2 Rails Helpers | Needs 4.1 + 2.2 (spans two Phase-2 tracks) |
 | 5 | 5.1 Examples | Write after the features they demonstrate exist |
 
 ---
