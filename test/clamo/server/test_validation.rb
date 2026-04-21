@@ -129,3 +129,40 @@ class TestServerArgumentValidation < Minitest::Test
     end
   end
 end
+
+class TestServerInstanceMethodShadowing < Minitest::Test
+  def test_private_singleton_method_shadowing_public_class_method_returns_method_not_found
+    klass = Class.new do
+      def public_method
+        "from class"
+      end
+    end
+    instance = klass.new
+    instance.define_singleton_method(:public_method) { "from singleton" }
+    instance.singleton_class.send(:private, :public_method)
+
+    response = Clamo::Server.dispatch(
+      request: { "jsonrpc" => "2.0", "method" => "public_method", "id" => 1 },
+      object: instance
+    )
+
+    assert_equal(-32_601, response["error"]["code"])
+  end
+
+  def test_public_singleton_method_over_class_method_works
+    klass = Class.new do
+      def public_method
+        "from class"
+      end
+    end
+    instance = klass.new
+    instance.define_singleton_method(:public_method) { "from singleton" }
+
+    response = Clamo::Server.dispatch(
+      request: { "jsonrpc" => "2.0", "method" => "public_method", "id" => 1 },
+      object: instance
+    )
+
+    assert_equal "from singleton", response["result"]
+  end
+end

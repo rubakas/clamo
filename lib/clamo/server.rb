@@ -99,8 +99,14 @@ module Clamo
         if object.is_a?(Module)
           object.singleton_class.public_method_defined?(name, false)
         else
-          object.class.public_method_defined?(name, false) ||
+          singleton_has = object.singleton_class.public_method_defined?(name, false) ||
+                          object.singleton_class.protected_method_defined?(name, false) ||
+                          object.singleton_class.private_method_defined?(name, false)
+          if singleton_has
             object.singleton_class.public_method_defined?(name, false)
+          else
+            object.class.public_method_defined?(name, false)
+          end
         end
       end
 
