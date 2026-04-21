@@ -100,6 +100,11 @@ class TestServerDispatch < Minitest::Test
     assert_equal expected_result(id: "abc", result: 42),
                  dispatch(jsonrpc_request(method: "method_no_params_number", id: "abc"))
   end
+
+  def test_float_id
+    assert_equal expected_result(id: 3.14, result: 42),
+                 dispatch(jsonrpc_request(method: "method_no_params_number", id: 3.14))
+  end
 end
 
 class TestServerSymbolKeyDispatch < Minitest::Test

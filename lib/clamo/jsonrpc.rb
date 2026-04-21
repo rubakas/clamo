@@ -107,7 +107,7 @@ module Clamo
       def proper_id_if_any?(request)
         if key_indifferent?(request, "id")
           id = fetch_indifferent(request, "id")
-          id.is_a?(String) || id.is_a?(Integer) || id.is_a?(NilClass)
+          id.is_a?(String) || id.is_a?(Numeric) || id.is_a?(NilClass)
         else
           true
         end

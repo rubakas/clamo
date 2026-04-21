@@ -119,4 +119,13 @@ class TestServerArgumentValidation < Minitest::Test
       )
     end
   end
+
+  def test_nil_object_raises_argument_error_for_handle_json
+    assert_raises(ArgumentError) do
+      Clamo::Server.handle_json(
+        request: '{"jsonrpc": "2.0", "method": "test", "id": 1}',
+        object: nil
+      )
+    end
+  end
 end

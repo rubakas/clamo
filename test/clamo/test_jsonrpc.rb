@@ -64,6 +64,21 @@ class TestJSONRPCBuildResultResponse < Minitest::Test
   end
 end
 
+class TestJSONRPCValidRequest < Minitest::Test
+  def test_float_id_is_valid_request
+    request = { "jsonrpc" => "2.0", "method" => "test", "id" => 3.14 }
+
+    assert Clamo::JSONRPC.valid_request?(request)
+  end
+
+  def test_float_id_builds_correctly
+    request = Clamo::JSONRPC.build_request(method: "test", id: 3.14)
+
+    assert_in_delta(3.14, request["id"])
+    assert Clamo::JSONRPC.valid_request?(request)
+  end
+end
+
 class TestJSONRPCBuildErrorResponse < Minitest::Test
   def test_without_data
     result = Clamo::JSONRPC.build_error_response(id: 1, error: { code: -32_600, message: "Invalid request" })
@@ -97,6 +112,12 @@ class TestJSONRPCBuildErrorResponse < Minitest::Test
   def test_raises_without_message
     assert_raises(ArgumentError) do
       Clamo::JSONRPC.build_error_response(id: 1, error: { code: -32_600 })
+    end
+  end
+
+  def test_raises_with_string_keyed_error_hash
+    assert_raises(ArgumentError) do
+      Clamo::JSONRPC.build_error_response(id: 1, error: { "code" => -32_600, "message" => "oops" })
     end
   end
 end

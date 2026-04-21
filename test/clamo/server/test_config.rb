@@ -71,3 +71,27 @@ class TestServerPerCallConfig < Minitest::Test
     assert_equal "something went wrong", captured[0][:error].message
   end
 end
+
+class TestServerOnErrorRaising < Minitest::Test
+  include JSONRPCTestHelpers
+
+  def test_on_error_that_raises_propagates_exception_for_request
+    Clamo::Server.on_error = ->(_e, _method, _params) { raise "callback error" }
+
+    assert_raises(RuntimeError, "callback error") do
+      dispatch(jsonrpc_request(method: "method_that_raises", id: 1))
+    end
+  ensure
+    Clamo::Server.on_error = nil
+  end
+
+  def test_on_error_that_raises_propagates_exception_for_notification
+    Clamo::Server.on_error = ->(_e, _method, _params) { raise "callback error" }
+
+    assert_raises(RuntimeError, "callback error") do
+      dispatch(jsonrpc_request(method: "method_that_raises"))
+    end
+  ensure
+    Clamo::Server.on_error = nil
+  end
+end
