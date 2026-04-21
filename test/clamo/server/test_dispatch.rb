@@ -62,6 +62,7 @@ class TestServerDispatch < Minitest::Test
 
   def test_one_named_param
     request = jsonrpc_request(method: "method_one_named_params_echo", params: { "named" => "value" }, id: 1)
+
     assert_equal expected_result(id: 1, result: "value"), dispatch(request)
   end
 
@@ -106,16 +107,19 @@ class TestServerSymbolKeyDispatch < Minitest::Test
 
   def test_symbol_key_request
     request = { jsonrpc: "2.0", method: "method_no_params_number", id: 1 }
+
     assert_equal expected_result(id: 1, result: 42), dispatch(request)
   end
 
   def test_symbol_key_request_with_params
     request = { jsonrpc: "2.0", method: "method_two_params_add", params: [1, 2], id: 1 }
+
     assert_equal expected_result(id: 1, result: 3), dispatch(request)
   end
 
   def test_symbol_key_notification
     request = { jsonrpc: "2.0", method: "method_no_params_number" }
+
     assert_nil dispatch(request)
   end
 
@@ -168,6 +172,7 @@ class TestServerHandle < Minitest::Test
 
     assert_instance_of String, json
     parsed = JSON.parse(json, symbolize_names: true)
+
     assert_equal({ jsonrpc: "2.0", result: 42, id: 1 }, parsed)
   end
 
@@ -175,6 +180,7 @@ class TestServerHandle < Minitest::Test
     json = handle("not json")
 
     parsed = JSON.parse(json, symbolize_names: true)
+
     assert_equal(-32_700, parsed[:error][:code])
   end
 
@@ -186,6 +192,7 @@ class TestServerHandle < Minitest::Test
     json = handle('[{"jsonrpc": "2.0", "method": "method_no_params_number", "id": 1}]')
 
     parsed = JSON.parse(json, symbolize_names: true)
+
     assert_instance_of Array, parsed
     assert_equal 1, parsed.size
     assert_equal 42, parsed[0][:result]
@@ -197,12 +204,14 @@ class TestServerAliases < Minitest::Test
 
   def test_parsed_dispatch_to_object_is_alias_for_dispatch
     request = jsonrpc_request(method: "method_no_params_number", id: 1)
+
     assert_equal expected_result(id: 1, result: 42),
                  Clamo::Server.parsed_dispatch_to_object(request: request, object: TestFixtures::ExampleService)
   end
 
   def test_unparsed_dispatch_to_object_is_alias_for_dispatch_json
     json = '{"jsonrpc": "2.0", "method": "method_no_params_number", "id": 1}'
+
     assert_equal expected_result(id: 1, result: 42),
                  Clamo::Server.unparsed_dispatch_to_object(request: json, object: TestFixtures::ExampleService)
   end
@@ -211,6 +220,7 @@ class TestServerAliases < Minitest::Test
     json = '{"jsonrpc": "2.0", "method": "method_no_params_number", "id": 1}'
     result = Clamo::Server.handle(request: json, object: TestFixtures::ExampleService)
     parsed = JSON.parse(result, symbolize_names: true)
+
     assert_equal({ jsonrpc: "2.0", result: 42, id: 1 }, parsed)
   end
 end

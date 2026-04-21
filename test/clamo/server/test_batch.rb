@@ -104,6 +104,7 @@ class TestServerBatchMixedErrors < Minitest::Test
 
     assert_equal 3, response.size
     error_codes = response.map { |r| r["error"]["code"] }
+
     assert_equal [-32_601, -32_000, -32_602], error_codes
   end
 

@@ -26,6 +26,7 @@ class TestServerOnError < Minitest::Test
 
   def test_notification_error_without_callback_does_not_raise
     Clamo::Server.on_error = nil
+
     assert_nil dispatch(jsonrpc_request(method: "method_that_raises"))
   end
 end

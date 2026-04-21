@@ -13,6 +13,7 @@ class TestServerConcurrency < Minitest::Test
     end
 
     results = threads.map(&:value)
+
     results.each_with_index do |response, i|
       assert_equal i + 1, response["result"]
     end
@@ -26,6 +27,7 @@ class TestServerConcurrency < Minitest::Test
     end
 
     results = threads.map(&:value)
+
     results.each { |r| assert_nil r }
   end
 end

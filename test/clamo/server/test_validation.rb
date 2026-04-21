@@ -24,6 +24,7 @@ class TestServerValidation < Minitest::Test
 
   def test_invalid_pragma_version
     request = { "jsonrpc" => "4.2", "method" => "method_one_params_echo", "params" => "invalid", "id" => 1 }
+
     assert_equal invalid_request_response(id: 1), dispatch(request)
   end
 
