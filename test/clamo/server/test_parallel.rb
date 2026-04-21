@@ -9,7 +9,7 @@ class TestServerParallel < Minitest::Test
     batch = [
       jsonrpc_request(method: "method_no_params_number", id: 1),
       jsonrpc_request(method: "method_no_params_string", id: 2),
-      jsonrpc_request(method: "method_returns_false", id: 3)
+      jsonrpc_request(method: "method_false_value", id: 3)
     ]
 
     response = dispatch(batch)
@@ -27,7 +27,7 @@ class TestServerParallel < Minitest::Test
     ]
 
     fallback = ->(items, **, &block) { items.map(&block) }
-    response = Clamo::Server.stub(:map_batch, fallback) do
+    response = stub(Clamo::Server, :map_batch, fallback) do
       dispatch(batch)
     end
 
@@ -72,7 +72,7 @@ class TestServerParallel < Minitest::Test
     ]
 
     fallback = ->(items, **, &block) { items.map(&block) }
-    response = Clamo::Server.stub(:map_batch, fallback) do
+    response = stub(Clamo::Server, :map_batch, fallback) do
       dispatch(batch)
     end
 

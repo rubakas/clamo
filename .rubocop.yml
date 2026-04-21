@@ -23,5 +23,9 @@ Style/MultilineBlockChain:
 Style/StringLiterals:
   EnforcedStyle: double_quotes
 
+Naming/PredicateMethod:
+  Exclude:
+    - "test/**/*"
+
 Style/StringLiteralsInInterpolation:
   EnforcedStyle: double_quotes

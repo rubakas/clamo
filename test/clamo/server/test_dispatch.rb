@@ -87,7 +87,7 @@ class TestServerDispatch < Minitest::Test
 
   def test_false_result
     assert_equal expected_result(id: 1, result: false),
-                 dispatch(jsonrpc_request(method: "method_returns_false", id: 1))
+                 dispatch(jsonrpc_request(method: "method_false_value", id: 1))
   end
 
   def test_explicit_null_id_returns_response

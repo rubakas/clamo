@@ -5,7 +5,6 @@ require "clamo"
 
 require "minitest/autorun"
 require "minitest/pride"
-require "minitest/mock"
 
 module TestFixtures
   module ExampleService
@@ -68,7 +67,7 @@ module TestFixtures
         raise "something went wrong"
       end
 
-      def method_returns_false
+      def method_false_value
         false
       end
 
@@ -98,7 +97,27 @@ module TestFixtures
   end
 end
 
+module StubHelpers
+  private
+
+  def stub(object, method_name, val_or_callable)
+    original_method = object.method(method_name)
+    object.define_singleton_method(method_name) do |*args, **kwargs, &block|
+      if val_or_callable.respond_to?(:call)
+        val_or_callable.call(*args, **kwargs, &block)
+      else
+        val_or_callable
+      end
+    end
+    yield
+  ensure
+    object.define_singleton_method(method_name, original_method)
+  end
+end
+
 module JSONRPCTestHelpers
+  include StubHelpers
+
   private
 
   def jsonrpc_request(method:, params: :omit, id: :omit)
