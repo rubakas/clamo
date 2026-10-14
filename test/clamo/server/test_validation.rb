@@ -38,6 +38,24 @@ class TestServerValidation < Minitest::Test
                  dispatch(jsonrpc_request(method: "method_one_params_echo", params: 42, id: 1))
   end
 
+  def test_boolean_id_returns_invalid_request_with_null_id
+    request = jsonrpc_request(method: "method_no_params_number", id: true)
+
+    assert_equal invalid_request_response, dispatch_raw(request.to_json)
+  end
+
+  def test_array_id_returns_invalid_request_with_null_id
+    request = jsonrpc_request(method: "method_no_params_number", id: [])
+
+    assert_equal invalid_request_response, dispatch_raw(request.to_json)
+  end
+
+  def test_object_id_returns_invalid_request_with_null_id
+    request = jsonrpc_request(method: "method_no_params_number", id: {})
+
+    assert_equal invalid_request_response, dispatch_raw(request.to_json)
+  end
+
   def test_unknown_method_request
     assert_equal method_not_found_response(id: 1),
                  dispatch(jsonrpc_request(method: "unknown_method", id: 1))

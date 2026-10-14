@@ -79,4 +79,27 @@ class TestServerParallel < Minitest::Test
     assert_equal 1, response.size
     assert_equal expected_result(id: 1, result: 42), response[0]
   end
+
+  def test_service_load_error_does_not_replay_completed_batch_items
+    require "parallel"
+
+    calls = []
+    service = Object.new
+    service.define_singleton_method(:record) { calls << :record }
+    service.define_singleton_method(:load_dependency) do
+      calls << :load_dependency
+      raise LoadError, "missing service dependency"
+    end
+    batch = [
+      jsonrpc_request(method: "record", id: 1),
+      jsonrpc_request(method: "load_dependency", id: 2)
+    ]
+
+    # Use real Parallel.map, keeping execution ordered and side effects in this process.
+    assert_raises(LoadError) do
+      Clamo::Server.dispatch(request: batch, object: service, in_processes: 0)
+    end
+
+    assert_equal %i[record load_dependency], calls
+  end
 end

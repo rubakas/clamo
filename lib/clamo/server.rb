@@ -19,7 +19,10 @@ module Clamo
   #   )
   #   # => '{"jsonrpc":"2.0","result":3,"id":1}'
   module Server
-    Config = Data.define(:on_error)
+    # +serialize+ is set by #handle_json: successful results are encoded to JSON
+    # as soon as they are produced, so an unencodable result fails only its own
+    # request (see #serialize_result).
+    Config = Data.define(:on_error, :serialize)
 
     class << self
       # Global error callback. Called with +(exception, method, params)+ whenever
@@ -31,10 +34,14 @@ module Clamo
       #
       #   Clamo::Server.handle_json(request: body, object: MyService)
       #
-      # All extra keyword arguments are forwarded to #dispatch.
-      def handle_json(request:, object:, **)
-        response = dispatch_json(request: request, object: object, **)
-        response&.to_json
+      # A result that cannot be encoded as JSON (NaN, circular structures, ...)
+      # becomes an Internal error (-32603) for that request alone, and is
+      # reported through +on_error+. Other responses in a batch are unaffected.
+      #
+      # Accepts the same options as #dispatch.
+      def handle_json(request:, object:, on_error: self.on_error, **)
+        config = Config.new(on_error: on_error, serialize: true)
+        render_json(dispatch_json_with(request: request, object: object, config: config, **))
       end
 
       alias handle handle_json
@@ -45,17 +52,10 @@ module Clamo
       #
       #   Clamo::Server.dispatch_json(request: json_string, object: MyService)
       #
-      # All extra keyword arguments are forwarded to #dispatch.
-      def dispatch_json(request:, object:, **)
-        raise ArgumentError, "object is required" unless object
-
-        begin
-          parsed = JSON.parse(request)
-        rescue JSON::JSONError
-          return JSONRPC.build_error_response_parse_error
-        end
-
-        dispatch(request: parsed, object: object, **)
+      # Accepts the same options as #dispatch.
+      def dispatch_json(request:, object:, on_error: self.on_error, **)
+        config = Config.new(on_error: on_error, serialize: false)
+        dispatch_json_with(request: request, object: object, config: config, **)
       end
 
       alias unparsed_dispatch_to_object dispatch_json
@@ -71,20 +71,47 @@ module Clamo
       # Extra keyword arguments are forwarded to +Parallel.map+ for batch requests.
       def dispatch(request:, object:,
                    on_error: self.on_error,
-                   **opts)
+                   **)
         raise ArgumentError, "object is required" unless object
 
-        request = normalize_request_keys(request)
-        config = Config.new(on_error: on_error)
-
-        response_for(request: request, object: object, config: config, **opts) do |method, params|
-          dispatch_to_ruby(object: object, method: method, params: params)
-        end
+        config = Config.new(on_error: on_error, serialize: false)
+        dispatch_with(request: request, object: object, config: config, **)
       end
 
       alias parsed_dispatch_to_object dispatch
 
       private
+
+      def dispatch_json_with(request:, object:, config:, **)
+        raise ArgumentError, "object is required" unless object
+
+        begin
+          parsed = JSON.parse(request)
+        rescue JSON::JSONError
+          return JSONRPC.build_error_response_parse_error
+        end
+
+        dispatch_with(request: parsed, object: object, config: config, **)
+      end
+
+      def dispatch_with(request:, object:, config:, **)
+        request = normalize_request_keys(request)
+
+        response_for(request: request, object: object, config: config, **) do |method, params|
+          dispatch_to_ruby(object: object, method: method, params: params)
+        end
+      end
+
+      # Joins the responses produced under +serialize: true+. Successful results
+      # arrive already encoded as Strings; everything else is still a Hash.
+      def render_json(response)
+        case response
+        when nil    then nil
+        when String then response
+        when Array  then "[#{response.map { |item| item.is_a?(String) ? item : item.to_json }.join(",")}]"
+        else response.to_json
+        end
+      end
 
       def normalize_request_keys(request)
         case request
@@ -136,8 +163,9 @@ module Clamo
         error = validate_request_structure(request)
         return error if error
 
-        error = validate_params_type(request)
-        return error if error
+        # Not via a validate_* helper: error_for is nil for notifications, which
+        # a caller would read as "valid" and go on to execute the method.
+        return error_for(request, JSONRPC::ProtocolErrors::INVALID_PARAMS) unless JSONRPC.proper_params_if_any?(request)
 
         unless method_known?(object: object, method: request["method"])
           return error_for(request, JSONRPC::ProtocolErrors::METHOD_NOT_FOUND)
@@ -169,10 +197,18 @@ module Clamo
       end
 
       def map_batch(items, **, &)
-        require "parallel"
+        return items.map(&) unless parallel_available?
+
         Parallel.map(items, **, &)
+      end
+
+      # Only the require is guarded: a LoadError raised by a service method while
+      # the batch runs must propagate, not trigger a serial replay of the batch.
+      def parallel_available?
+        require "parallel"
+        true
       rescue LoadError
-        items.map(&)
+        false
       end
 
       def error_for(request, descriptor)
@@ -184,16 +220,12 @@ module Clamo
       def validate_request_structure(request)
         return if JSONRPC.valid_request?(request)
 
-        JSONRPC.build_error_response_from(
-          id: request.is_a?(Hash) ? request["id"] : nil,
-          descriptor: JSONRPC::ProtocolErrors::INVALID_REQUEST
-        )
-      end
+        # The id is echoed only when it is itself valid; otherwise the spec
+        # requires null.
+        id = request["id"] if request.is_a?(Hash)
+        id = nil unless JSONRPC.valid_id?(id)
 
-      def validate_params_type(request)
-        return if JSONRPC.proper_params_if_any?(request)
-
-        error_for(request, JSONRPC::ProtocolErrors::INVALID_PARAMS)
+        JSONRPC.build_error_response_from(id: id, descriptor: JSONRPC::ProtocolErrors::INVALID_REQUEST)
       end
 
       def dispatch_notification(request, block, config)
@@ -210,10 +242,23 @@ module Clamo
         method = request["method"]
         params = request["params"]
         result = block.yield(method, params)
-        JSONRPC.build_result_response(id: request["id"], result: result)
+        serialize_result(JSONRPC.build_result_response(id: request["id"], result: result), method, params, config)
       rescue StandardError => e
         config.on_error&.call(e, method, params)
         JSONRPC.build_error_response_from(id: request["id"], descriptor: JSONRPC::ProtocolErrors::SERVER_ERROR)
+      end
+
+      # Encodes the response here rather than in #handle_json, where the method
+      # and params needed for +on_error+ are no longer known. Kept outside the
+      # dispatch rescue so a service method raising a JSON error is still a
+      # Server error, not an Internal error.
+      def serialize_result(response, method, params, config)
+        return response unless config.serialize
+
+        response.to_json
+      rescue JSON::JSONError => e
+        config.on_error&.call(e, method, params)
+        JSONRPC.build_error_response_from(id: response["id"], descriptor: JSONRPC::ProtocolErrors::INTERNAL_ERROR)
       end
 
       def params_match_arity?(object:, method:, params:)
@@ -240,9 +285,10 @@ module Clamo
         by_type = parameters.group_by(&:first)
 
         return false if by_type.key?(:keyreq)
-        return true if by_type.key?(:rest)
 
         required = by_type.fetch(:req, []).size
+        return count >= required if by_type.key?(:rest)
+
         count.between?(required, required + by_type.fetch(:opt, []).size)
       end
 

@@ -202,6 +202,44 @@ class TestServerHandle < Minitest::Test
     assert_equal 1, parsed.size
     assert_equal 42, parsed[0][:result]
   end
+
+  def test_nonfinite_result_returns_internal_error_and_calls_on_error
+    calls = []
+    json = Clamo::Server.handle_json(
+      request: jsonrpc_request(method: "method_nonfinite_result", id: 1).to_json,
+      object: TestFixtures::ExampleService,
+      on_error: ->(*args) { calls << args }
+    )
+
+    reported = calls.map { |_error, method, params| [method, params] }
+
+    assert_equal internal_error_response(id: 1), JSON.parse(json)
+    assert_equal [["method_nonfinite_result", nil]], reported
+    assert_kind_of JSON::GeneratorError, calls.dig(0, 0)
+  end
+
+  def test_circular_result_returns_internal_error
+    request = jsonrpc_request(method: "method_circular_result", id: 1)
+    json = handle(request.to_json)
+
+    assert_equal internal_error_response(id: 1), JSON.parse(json)
+  end
+
+  def test_serialization_failure_preserves_successful_batch_responses
+    batch = [
+      jsonrpc_request(method: "method_no_params_number", id: 1),
+      jsonrpc_request(method: "method_nonfinite_result", id: 2)
+    ]
+    json = Clamo::Server.handle_json(
+      request: batch.to_json,
+      object: TestFixtures::ExampleService,
+      in_processes: 0
+    )
+
+    responses = JSON.parse(json).sort_by { |response| response.fetch("id") }
+
+    assert_equal [expected_result(id: 1, result: 42), internal_error_response(id: 2)], responses
+  end
 end
 
 class TestServerAliases < Minitest::Test

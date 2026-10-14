@@ -22,4 +22,11 @@ class TestServerNotificationExecution < Minitest::Test
     assert_nil result
     assert_equal "custom_value", TestFixtures::ExampleService.last_recording
   end
+
+  def test_notification_with_null_params_does_not_execute_method
+    result = handle(jsonrpc_request(method: "method_recording", params: nil).to_json)
+
+    assert_nil result
+    assert_nil TestFixtures::ExampleService.last_recording
+  end
 end

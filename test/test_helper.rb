@@ -75,8 +75,21 @@ module TestFixtures
         args
       end
 
+      def method_required_and_splat_args(first, *rest)
+        [first, *rest]
+      end
+
       def method_splat_kwargs(**kwargs)
         kwargs
+      end
+
+      def method_nonfinite_result
+        Float::NAN
+      end
+
+      def method_circular_result
+        result = []
+        result << result
       end
 
       def method_mixed(pos, key:)
@@ -174,5 +187,9 @@ module JSONRPCTestHelpers
 
   def server_error_response(id:)
     expected_error(id: id, descriptor: Clamo::JSONRPC::ProtocolErrors::SERVER_ERROR)
+  end
+
+  def internal_error_response(id:)
+    expected_error(id: id, descriptor: Clamo::JSONRPC::ProtocolErrors::INTERNAL_ERROR)
   end
 end

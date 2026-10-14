@@ -67,6 +67,24 @@ class TestServerArityCheck < Minitest::Test
                  dispatch(jsonrpc_request(method: "method_splat_args", params: [], id: 1))
   end
 
+  def test_splat_args_rejects_missing_required_argument
+    request = jsonrpc_request(method: "method_required_and_splat_args", params: [], id: 1)
+
+    assert_equal invalid_params_response(id: 1), dispatch(request)
+  end
+
+  def test_splat_args_accepts_required_argument_without_rest
+    request = jsonrpc_request(method: "method_required_and_splat_args", params: [1], id: 1)
+
+    assert_equal expected_result(id: 1, result: [1]), dispatch(request)
+  end
+
+  def test_splat_args_accepts_required_argument_with_rest
+    request = jsonrpc_request(method: "method_required_and_splat_args", params: [1, 2, 3], id: 1)
+
+    assert_equal expected_result(id: 1, result: [1, 2, 3]), dispatch(request)
+  end
+
   def test_splat_kwargs_accepts_any_keys
     assert_equal expected_result(id: 1, result: { a: 1, b: 2 }),
                  dispatch(jsonrpc_request(method: "method_splat_kwargs", params: { "a" => 1, "b" => 2 }, id: 1))

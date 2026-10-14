@@ -87,6 +87,11 @@ module Clamo
       end
 
       # Used internally by Clamo::Server — not part of the public API.
+      def valid_id?(id)
+        id.is_a?(String) || id.is_a?(Numeric) || id.is_a?(NilClass)
+      end
+
+      # Used internally by Clamo::Server — not part of the public API.
       def valid_request?(request)
         request.is_a?(Hash) &&
           proper_pragma?(request) &&
@@ -105,12 +110,7 @@ module Clamo
       end
 
       def proper_id_if_any?(request)
-        if key_indifferent?(request, "id")
-          id = fetch_indifferent(request, "id")
-          id.is_a?(String) || id.is_a?(Numeric) || id.is_a?(NilClass)
-        else
-          true
-        end
+        !key_indifferent?(request, "id") || valid_id?(fetch_indifferent(request, "id"))
       end
 
       def validate_params_type!(params)
