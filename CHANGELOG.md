@@ -4,6 +4,32 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.1] - 2026-11-30
+
+### Changed
+
+- Batch parallelism is now opt-in. A batch runs sequentially, in order, in the calling process and thread unless `Parallel.map` options (e.g. `in_threads: 4`) are passed to `dispatch`, `dispatch_json` or `handle_json`. Previously any batch of two or more requests went through `Parallel.map` whenever the `parallel` gem was installed, and its default is to fork one process per core: in-memory state changes made by service methods and `on_error` calls were lost to the parent process, and results had to be Marshal-able. To keep the old behavior, pass `in_processes: Parallel.processor_count`.
+
+### Fixed
+
+- `handle_json`: a result that cannot be encoded as JSON (`NaN`, `Infinity`, circular structures) now returns `-32603 Internal error` for that request alone and is reported through `on_error`, instead of raising or failing the whole batch.
+- Fractional request ids (e.g. `1.5`) are accepted, as the JSON-RPC 2.0 specification allows any Number.
+- An invalid request echoes its `id` only when the id is itself a valid type; otherwise the response carries `"id": null`.
+- A notification whose `params` is not an Array or Object (e.g. `"params": null`) no longer executes the method.
+- Arity validation: a splat parameter no longer skips the check for required positional arguments.
+- A private or protected singleton method that shadows a public method of the object's class now returns `-32601 Method not found` instead of `-32000 Server error`.
+- A `LoadError` raised by a service method during a batch now propagates instead of replaying the whole batch sequentially.
+
+## [1.0.0] - 2026-03-15
+
+### Added
+
+- RDoc comments on all public methods and modules.
+
+### Changed
+
+- README restructured (table of contents, installation, roadmap). No functional changes since 0.12.0.
+
 ## [0.12.0] - 2026-03-14
 
 ### Changed
