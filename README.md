@@ -177,15 +177,17 @@ Per-call config is snapshotted at the start of each dispatch, so concurrent muta
 
 ### Parallel Processing
 
-Batch requests are processed in parallel when the [parallel](https://github.com/grosser/parallel) gem is available. If `parallel` is not installed, batches fall back to sequential processing. You can pass options to `Parallel.map`:
+Batch requests are processed sequentially, in order, in the calling process and thread. Parallel processing is opt-in: add the [parallel](https://github.com/grosser/parallel) gem to your bundle and pass any `Parallel.map` option to switch it on:
 
 ```ruby
 Clamo::Server.dispatch(
   request: batch_request,
   object: MyService,
-  in_processes: 4  # Parallel processing option
+  in_threads: 4  # Any Parallel.map option enables parallel processing
 )
 ```
+
+Prefer `in_threads:`. With `in_processes:` each request runs in a forked child, so changes a method makes to in-memory state and calls to `on_error` do not reach the parent process, and results must be Marshal-able. If options are passed but `parallel` is not installed, the batch still runs sequentially.
 
 ### Building JSON-RPC Requests
 

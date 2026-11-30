@@ -230,15 +230,9 @@ class TestServerHandle < Minitest::Test
       jsonrpc_request(method: "method_no_params_number", id: 1),
       jsonrpc_request(method: "method_nonfinite_result", id: 2)
     ]
-    json = Clamo::Server.handle_json(
-      request: batch.to_json,
-      object: TestFixtures::ExampleService,
-      in_processes: 0
-    )
+    json = handle(batch.to_json)
 
-    responses = JSON.parse(json).sort_by { |response| response.fetch("id") }
-
-    assert_equal [expected_result(id: 1, result: 42), internal_error_response(id: 2)], responses
+    assert_equal [expected_result(id: 1, result: 42), internal_error_response(id: 2)], JSON.parse(json)
   end
 end
 

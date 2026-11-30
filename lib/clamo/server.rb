@@ -68,7 +68,10 @@ module Clamo
       #
       # ==== Options
       # +on_error+:: Error callback for this call, overrides the global on_error.
-      # Extra keyword arguments are forwarded to +Parallel.map+ for batch requests.
+      # Extra keyword arguments (e.g. +in_threads: 4+) are forwarded to
+      # +Parallel.map+ for batch requests and switch batch processing from
+      # sequential to parallel. They require the +parallel+ gem; without it the
+      # batch still runs sequentially.
       def dispatch(request:, object:,
                    on_error: self.on_error,
                    **)
@@ -146,7 +149,8 @@ module Clamo
       end
 
       # Extra keyword arguments (**) are forwarded to response_for_batch only,
-      # where they become options for Parallel.map (e.g., in_processes: 4).
+      # where they become options for Parallel.map (e.g., in_threads: 4) and
+      # opt the batch into parallel processing (see #map_batch).
       # For single requests they are silently ignored.
       def response_for(request:, object:, config:, **, &block)
         case request
@@ -196,10 +200,14 @@ module Clamo
         result.empty? ? nil : result
       end
 
-      def map_batch(items, **, &)
-        return items.map(&) unless parallel_available?
+      # Parallelism is opt-in: without options the batch runs in order in the
+      # calling process and thread. Parallel.map's own default is to fork one
+      # process per core, where a service method's state changes and on_error
+      # calls would be lost to the parent.
+      def map_batch(items, **opts, &)
+        return items.map(&) if opts.empty? || !parallel_available?
 
-        Parallel.map(items, **, &)
+        Parallel.map(items, **opts, &)
       end
 
       # Only the require is guarded: a LoadError raised by a service method while
