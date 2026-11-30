@@ -1,5 +1,21 @@
 # Clamo
 
+> [!WARNING]
+> **Clamo is no longer maintained. Use [ultimate_json_rpc](https://github.com/rubakas/ultimate_json_rpc) instead.**
+>
+> This repository is archived. 1.0.1 is the last release. It stays on RubyGems and keeps working, but it will get no fixes.
+>
+> The two gems are not drop-in compatible. Clamo takes the object on every call and dispatches to any of its public methods. ultimate_json_rpc calls only the methods you registered on a server beforehand:
+>
+> ```ruby
+> # Clamo
+> Clamo::Server.handle_json(request: json, object: MyService)
+>
+> # ultimate_json_rpc
+> SERVER = UltimateJsonRpc::Server.new.expose(MyService)
+> SERVER.handle(json)
+> ```
+
 [![CI](https://github.com/rubakas/clamo/actions/workflows/main.yml/badge.svg)](https://github.com/rubakas/clamo/actions/workflows/main.yml)
 [![Gem Version](https://badge.fury.io/rb/clamo.svg)](https://badge.fury.io/rb/clamo)
 [![Ruby](https://img.shields.io/badge/ruby-%3E%3D%203.3-ruby.svg)](https://www.ruby-lang.org)
