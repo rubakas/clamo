@@ -9,8 +9,10 @@ Gem::Specification.new do |spec|
   spec.email = ["Andriy.Tyurnikov@gmail.com"]
   spec.license = "MIT"
 
-  spec.summary = "JSON-RPC 2.0 server toolkit for Ruby"
-  spec.description = "Minimal, spec-compliant JSON-RPC 2.0 server for Ruby. Expose any module or class " \
+  spec.summary = "No longer maintained: use ultimate_json_rpc. JSON-RPC 2.0 server toolkit for Ruby"
+  spec.description = "Clamo is no longer maintained and 1.0.2 is its last release. Use ultimate_json_rpc " \
+                     "instead: https://github.com/rubakas/ultimate_json_rpc. " \
+                     "Minimal, spec-compliant JSON-RPC 2.0 server for Ruby. Expose any module or class " \
                      "as a JSON-RPC service with request validation, batch processing, and notification support."
   spec.homepage = "https://github.com/rubakas/clamo"
   spec.required_ruby_version = ">= 3.3.0"

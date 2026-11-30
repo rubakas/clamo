@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.2] - 2026-11-30
+
+**Clamo is no longer maintained. Use [ultimate_json_rpc](https://github.com/rubakas/ultimate_json_rpc) instead.** This is the last release. It contains no code changes.
+
+### Changed
+
+- The README and the gem description say that Clamo is archived and point to ultimate_json_rpc.
+
 ## [1.0.1] - 2026-11-30
 
 ### Changed
